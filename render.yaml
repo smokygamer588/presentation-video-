@@ -1,0 +1,6 @@
+services:
+  - type: web
+    name: animated-background
+    runtime: static
+    buildCommand: "true"
+    staticPublishPath: .
