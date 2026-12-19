@@ -1,0 +1,814 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101a22">
+  <title>Solar Energy — Prezi-style presentation</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: "Segoe UI", Arial, sans-serif;
+      background: #101a22;
+      color: #fff;
+      --gold: #f0bf5a;
+      --ink: #12212b;
+      --camera-duration: 1250ms;
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+    body { min-width: 320px; background: #101a22; }
+    button { font: inherit; }
+
+    .stage {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      min-height: 360px;
+      overflow: hidden;
+      isolation: isolate;
+      background: #223b43;
+    }
+
+    .viewport {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      background: #263d43 url("solar-energy-assets/map-background.jpg") center / cover no-repeat;
+    }
+
+    .world {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 2560px;
+      height: 1920px;
+      overflow: hidden;
+      transform-origin: 0 0;
+      transition: transform var(--camera-duration) cubic-bezier(.2, .75, .2, 1);
+      will-change: transform;
+      background: #718179;
+    }
+
+    .map-backdrop {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      background: #41575f;
+    }
+
+    .map-backdrop::before, .map-backdrop::after {
+      position: absolute;
+      inset: 0;
+      content: "";
+    }
+
+    .map-backdrop::before {
+      display: none;
+    }
+
+    .map-backdrop::after {
+      background:
+        linear-gradient(180deg, rgba(14, 29, 34, .12), rgba(15, 29, 32, .2)),
+        url("solar-energy-assets/map-background-extended.png") center / cover no-repeat;
+    }
+
+    .map-grid {
+      position: absolute;
+      inset: 0;
+      opacity: .2;
+      background-image: radial-gradient(rgba(255,255,255,.62) .9px, transparent .9px);
+      background-size: 30px 30px;
+      mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
+      pointer-events: none;
+    }
+
+    .connectors {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+      pointer-events: none;
+    }
+
+    .connectors path {
+      fill: none;
+      stroke: rgba(255, 239, 191, .79);
+      stroke-width: 3;
+      stroke-linecap: round;
+      stroke-dasharray: 2 12;
+      vector-effect: non-scaling-stroke;
+    }
+
+    .connectors .main-path {
+      stroke: rgba(255, 248, 224, .87);
+      stroke-width: 4;
+      stroke-dasharray: 2 14;
+    }
+
+    .map-title {
+      position: absolute;
+      z-index: 2;
+      left: 1280px;
+      top: 907px;
+      min-width: 460px;
+      padding: 18px 34px;
+      transform: translate(-50%, -50%) scale(var(--layout-scale, 1));
+      border: 2px solid rgba(255, 255, 255, .86);
+      border-radius: 999px;
+      background: rgba(249, 246, 224, .94);
+      box-shadow: 0 8px 26px rgba(0,0,0,.24);
+      color: #18313a;
+      font-size: 32px;
+      font-weight: 750;
+      letter-spacing: .015em;
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    .topic {
+      position: absolute;
+      z-index: 3;
+      min-height: 54px;
+      padding: 13px 22px;
+      transform: translate(-50%, -50%) scale(var(--layout-scale, 1));
+      border: 1px solid rgba(255,255,255,.72);
+      border-radius: 999px;
+      background: rgba(19, 34, 43, .9);
+      box-shadow: 0 5px 16px rgba(0,0,0,.2);
+      color: #fff;
+      cursor: pointer;
+      font-size: 22px;
+      font-weight: 650;
+      line-height: 1.15;
+      text-align: center;
+      white-space: nowrap;
+      transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease;
+    }
+
+    .topic:hover, .topic:focus-visible {
+      border-color: var(--gold);
+      background: #263d48;
+      outline: 3px solid rgba(240,191,90,.5);
+      outline-offset: 3px;
+      transform: translate(-50%, -50%) scale(var(--layout-scale, 1));
+    }
+
+    .slide-card {
+      position: absolute;
+      z-index: 4;
+      display: block;
+      width: 190px;
+      padding: 0;
+      overflow: hidden;
+      border: 2px solid rgba(255,255,255,.82);
+      border-radius: 9px;
+      background: rgba(18, 30, 36, .96);
+      box-shadow: 0 8px 24px rgba(0,0,0,.3);
+      color: #fff;
+      cursor: pointer;
+      text-align: left;
+      transition: border-color 160ms ease, box-shadow 160ms ease;
+    }
+
+    .slide-card:hover, .slide-card:focus-visible, .slide-card.is-selected {
+      border-color: var(--gold);
+      box-shadow: 0 0 0 4px rgba(240,191,90,.42), 0 12px 30px rgba(0,0,0,.38);
+      outline: none;
+    }
+
+    .slide-poster, .slide-media {
+      display: block;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      object-fit: cover;
+      background: #101a22;
+    }
+
+    .slide-media { display: none; }
+    .slide-card.is-selected .slide-poster { display: none; }
+    .slide-card.is-selected .slide-media { display: block; }
+
+    .slide-caption { display: none; }
+
+    .stage-controls {
+      position: absolute;
+      z-index: 10;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      min-height: 80px;
+      padding: 14px 18px max(16px, env(safe-area-inset-bottom));
+      background: linear-gradient(transparent, rgba(7, 17, 22, .82));
+      transition: opacity 180ms ease;
+    }
+
+    .stage.is-intro .stage-controls { visibility: hidden; opacity: 0; pointer-events: none; }
+    .control-button {
+      display: inline-flex;
+      min-height: 42px;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 9px 16px;
+      border: 1px solid rgba(255,255,255,.48);
+      border-radius: 999px;
+      background: rgba(18, 34, 43, .88);
+      color: #fff;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 650;
+      white-space: nowrap;
+    }
+
+    .control-button:hover:not(:disabled), .control-button:focus-visible {
+      border-color: var(--gold);
+      background: #2b4651;
+      outline: 2px solid rgba(240,191,90,.45);
+      outline-offset: 2px;
+    }
+
+    .control-button:disabled { cursor: not-allowed; opacity: .42; }
+
+    .slide-status {
+      min-width: 162px;
+      color: #fff;
+      font-size: 13px;
+      font-weight: 650;
+      text-align: center;
+      text-shadow: 0 1px 5px #000;
+    }
+
+    .stage-notice {
+      position: absolute;
+      z-index: 11;
+      right: 16px;
+      bottom: 92px;
+      left: 16px;
+      display: none;
+      width: fit-content;
+      max-width: min(620px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 10px 15px;
+      border: 1px solid rgba(255,255,255,.42);
+      border-radius: 9px;
+      background: rgba(14, 27, 35, .94);
+      color: #fff;
+      font-size: 14px;
+      line-height: 1.4;
+      text-align: center;
+    }
+
+    .stage-notice.is-visible { display: block; }
+
+    .intro {
+      position: absolute;
+      z-index: 20;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      background: #07151b;
+      opacity: 1;
+      transition: opacity 750ms ease;
+    }
+
+    .intro.is-leaving { opacity: 0; pointer-events: none; }
+    .intro[hidden] { display: none; }
+
+    .intro-video {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      background: #07151b;
+    }
+
+    .intro-shade {
+      position: absolute;
+      inset: auto 0 0;
+      display: flex;
+      align-items: end;
+      justify-content: center;
+      min-height: 150px;
+      padding: 22px 18px max(28px, env(safe-area-inset-bottom));
+      background: linear-gradient(transparent, rgba(0,0,0,.7));
+    }
+
+    .intro-actions {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .intro-prompt {
+      max-width: 440px;
+      color: #fff;
+      font-size: 14px;
+      text-align: center;
+      text-shadow: 0 1px 5px #000;
+    }
+
+    .intro-button {
+      min-height: 44px;
+      padding: 10px 20px;
+      border: 1px solid rgba(255,255,255,.8);
+      border-radius: 999px;
+      background: rgba(18,34,43,.9);
+      color: #fff;
+      cursor: pointer;
+      font-weight: 700;
+    }
+
+    .intro-button:hover, .intro-button:focus-visible {
+      border-color: var(--gold);
+      outline: 2px solid rgba(240,191,90,.5);
+      outline-offset: 2px;
+    }
+
+    @media (max-width: 600px) {
+      .stage-controls { gap: 6px; padding-right: 8px; padding-left: 8px; }
+      .control-button { min-height: 40px; padding: 8px 11px; font-size: 12px; }
+      .slide-status { min-width: 104px; font-size: 11px; }
+      #fullscreen-button { display: none; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      :root { --camera-duration: 1ms; }
+      *, *::before, *::after { scroll-behavior: auto !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="stage is-intro" id="stage" aria-label="Solar Energy presentation">
+    <div class="viewport">
+      <div class="world" id="world" aria-label="One continuous map containing all 11 presentation slides">
+        <div class="map-backdrop" aria-hidden="true"></div>
+        <div class="map-grid" aria-hidden="true"></div>
+        <svg class="connectors" id="connectors" viewBox="0 0 2560 1920" aria-hidden="true"></svg>
+        <div class="map-title" id="map-title">Solar Energy</div>
+        <div id="topic-nodes"></div>
+        <div id="slide-cards"></div>
+      </div>
+    </div>
+
+    <div class="stage-controls" id="stage-controls" aria-label="Presentation camera controls" hidden>
+      <button class="control-button" id="previous-button" type="button" aria-label="Move to previous presentation point">← Previous</button>
+      <span class="slide-status" id="slide-status" aria-live="polite">Overview · 11 slides</span>
+      <button class="control-button" id="next-button" type="button" aria-label="Move to next presentation point">Start →</button>
+      <button class="control-button" id="overview-button" type="button" aria-label="Zoom out to the full map">Overview</button>
+      <button class="control-button" id="fullscreen-button" type="button" aria-label="Enter fullscreen">Fullscreen</button>
+    </div>
+    <p class="stage-notice" id="stage-notice" role="status" aria-live="polite"></p>
+
+    <section class="intro" id="intro" aria-label="10-second opening video">
+      <video class="intro-video" id="intro-video" autoplay muted playsinline preload="auto">
+        <source src="solar-energy-assets/intro.mp4" type="video/mp4">
+      </video>
+      <div class="intro-shade">
+        <div class="intro-actions">
+          <span class="intro-prompt" id="intro-prompt">Opening video · the presentation map will appear when it ends</span>
+          <button class="intro-button" id="intro-play" type="button" hidden>Play opening video</button>
+          <button class="intro-button" id="intro-skip" type="button">Skip intro</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      const assetRoot = "solar-energy-assets/";
+      const slides = [
+        { id: 1, title: "Solar Energy", section: "Introduction" },
+        { id: 2, title: "How can the Sun’s energy transform our everyday lives?", section: "Introduction" },
+        { id: 3, title: "Solar Energy Electric Drone", section: "Solar Science" },
+        { id: 4, title: "Possible Applications", section: "Solar Science" },
+        { id: 5, title: "Challenges and the Bigger Picture", section: "Solar Science" },
+        { id: 6, title: "Why do power cuts happen?", section: "Power Cuts" },
+        { id: 7, title: "Who is affected?", section: "Power Cuts" },
+        { id: 8, title: "2020 CEEW Survey", section: "Power Cuts" },
+        { id: 9, title: "Planning Solar Panels for a Residential Space", section: "Our Solar Project" },
+        { id: 10, title: "Advertisement / विज्ञापन प्रस्तुति", section: "Advertisement" },
+        { id: 11, title: "Conclusion: think differently, use natural resources wisely", section: "Conclusion" }
+      ];
+
+      const sections = [
+        { title: "Introduction", slideIds: [1, 2] },
+        { title: "Solar Science", slideIds: [3, 4, 5] },
+        { title: "Power Cuts", slideIds: [6, 7, 8] },
+        { title: "Our Solar Project", slideIds: [9] },
+        { title: "Advertisement", slideIds: [10] },
+        { title: "Conclusion", slideIds: [11] }
+      ];
+
+      const fixedLayout = {
+        slides: {
+          1: { left: 1250.45, top: 318.367, width: 320 },
+          2: { left: 1749.31, top: 300.058, width: 355 },
+          3: { left: 2017.27, top: 677.212, width: 338 },
+          4: { left: 2103.76, top: 942.363, width: 393 },
+          5: { left: 2163.8, top: 1317.26, width: 348 },
+          6: { left: 1677.19, top: 1492.54, width: 346 },
+          7: { left: 1154.2, top: 1486.21, width: 316 },
+          8: { left: 606.802, top: 1473.39, width: 346 },
+          9: { left: 114.866, top: 1233.6, width: 370 },
+          10: { left: 151.632, top: 444.759, width: 315 },
+          11: { left: 672.432, top: 336.591, width: 312 }
+        },
+        topics: {
+          "Introduction": { left: 1458.24, top: 728.003, scale: 1 },
+          "Solar Science": { left: 1866.67, top: 924.444, scale: 1 },
+          "Power Cuts": { left: 1299.31, top: 1257.26, scale: 1 },
+          "Our Solar Project": { left: 1053.33, top: 995.556, scale: 1 },
+          "Advertisement": { left: 760, top: 853.333, scale: 1 },
+          "Conclusion": { left: 1213.33, top: 782.222, scale: 1 }
+        },
+        title: { left: 1387.17, top: 922.962, scale: 1 }
+      };
+
+      const stage = document.getElementById("stage");
+      const world = document.getElementById("world");
+      const connectors = document.getElementById("connectors");
+      const mapTitle = document.getElementById("map-title");
+      const topicNodes = document.getElementById("topic-nodes");
+      const slideCards = document.getElementById("slide-cards");
+      const controls = document.getElementById("stage-controls");
+      const status = document.getElementById("slide-status");
+      const notice = document.getElementById("stage-notice");
+      const previousButton = document.getElementById("previous-button");
+      const nextButton = document.getElementById("next-button");
+      const overviewButton = document.getElementById("overview-button");
+      const fullscreenButton = document.getElementById("fullscreen-button");
+      const intro = document.getElementById("intro");
+      const introVideo = document.getElementById("intro-video");
+      const introPrompt = document.getElementById("intro-prompt");
+      const introPlay = document.getElementById("intro-play");
+      const introSkip = document.getElementById("intro-skip");
+      const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+      introVideo.controls = false;
+
+      let activeSlideId = null;
+      let cameraFocus = { type: "overview" };
+      let activeVideo = null;
+      topicNodes.innerHTML = sections.map((section) => {
+        const position = fixedLayout.topics[section.title];
+        return `<button class="topic" type="button" data-section="${section.title}" style="left:${position.left}px;top:${position.top}px;--layout-scale:${position.scale}" aria-label="Zoom to ${section.title} section">${section.title}</button>`;
+      }).join("");
+
+      slideCards.innerHTML = slides.map((slide) => {
+        const label = `Slide ${slide.id}: ${slide.title}`;
+        const position = fixedLayout.slides[slide.id];
+        return `<div class="slide-card" role="button" tabindex="0" aria-pressed="false" data-slide="${slide.id}" style="left:${position.left}px;top:${position.top}px;width:${position.width}px" aria-label="${label}">
+          <img class="slide-poster" src="${assetRoot}slide-${String(slide.id).padStart(2, "0")}.jpg" alt="" aria-hidden="true">
+          <video class="slide-media" muted playsinline preload="none" tabindex="-1" aria-label="${label} animation"></video>
+          <span class="slide-caption">${slide.title}</span>
+        </div>`;
+      }).join("");
+      mapTitle.style.left = `${fixedLayout.title.left}px`;
+      mapTitle.style.top = `${fixedLayout.title.top}px`;
+      mapTitle.style.setProperty("--layout-scale", `${fixedLayout.title.scale}`);
+
+      function cameraTransform(centerX, centerY, scale) {
+        const bounds = stage.getBoundingClientRect();
+        const tx = bounds.width / 2 - centerX * scale;
+        const ty = bounds.height / 2 - centerY * scale;
+        return `translate3d(${tx}px, ${ty}px, 0) scale(${scale})`;
+      }
+
+      function applyCamera(focus) {
+        const bounds = stage.getBoundingClientRect();
+        if (!bounds.width || !bounds.height) return;
+
+        if (focus.type === "overview") {
+          const scale = Math.min(bounds.width / 2560, bounds.height / 1920);
+          world.style.transform = cameraTransform(1280, 960, scale);
+          return;
+        }
+
+        if (focus.type === "slide") {
+          const card = slideCards.querySelector(`[data-slide="${focus.id}"]`);
+          if (!card) return;
+          const rect = getWorldRect(card);
+          const scale = Math.min(bounds.width * .9 / rect.width, bounds.height * .9 / rect.height);
+          world.style.transform = cameraTransform(rect.left + rect.width / 2, rect.top + rect.height / 2, scale);
+          return;
+        }
+
+        const section = sections.find((item) => item.title === focus.title);
+        if (!section) return;
+        const items = [
+          topicNodes.querySelector(`[data-section="${section.title}"]`),
+          ...section.slideIds.map((id) => slideCards.querySelector(`[data-slide="${id}"]`))
+        ].filter(Boolean);
+        const rects = items.map(getWorldRect);
+        const left = Math.min(...rects.map((rect) => rect.left));
+        const top = Math.min(...rects.map((rect) => rect.top));
+        const right = Math.max(...rects.map((rect) => rect.left + rect.width));
+        const bottom = Math.max(...rects.map((rect) => rect.top + rect.height));
+        const padding = 44;
+        const width = right - left + padding * 2;
+        const height = bottom - top + padding * 2;
+        const scale = Math.min(bounds.width * .78 / width, bounds.height * .74 / height);
+        world.style.transform = cameraTransform((left + right) / 2, (top + bottom) / 2, scale);
+      }
+
+      function setNotice(message) {
+        notice.textContent = message;
+        notice.classList.add("is-visible");
+      }
+
+      function clearNotice() {
+        notice.textContent = "";
+        notice.classList.remove("is-visible");
+      }
+
+      function getWorldRect(element) {
+        const centered = element.matches(".topic, .map-title");
+        const scale = centered
+          ? Number.parseFloat(element.style.getPropertyValue("--layout-scale")) || 1
+          : 1;
+        const width = element.offsetWidth * scale;
+        const height = element.offsetHeight * scale;
+        const left = centered
+          ? Number.parseFloat(element.style.left) - width / 2
+          : element.offsetLeft;
+        const top = centered
+          ? Number.parseFloat(element.style.top) - height / 2
+          : element.offsetTop;
+        return { left, top, width, height };
+      }
+
+      function pointOf(element) {
+        const rect = getWorldRect(element);
+        return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+      }
+
+      function refreshConnectors() {
+        connectors.innerHTML = "";
+        const paths = [];
+        const makePath = (start, end, isMain) => {
+          const dx = end.x - start.x;
+          const dy = end.y - start.y;
+          const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+          path.setAttribute("d", `M${start.x} ${start.y} C${start.x + dx * .35} ${start.y + dy * .2} ${start.x + dx * .7} ${start.y + dy * .8} ${end.x} ${end.y}`);
+          if (isMain) path.setAttribute("class", "main-path");
+          paths.push(path);
+        };
+        const titlePoint = pointOf(mapTitle);
+
+        for (const section of sections) {
+          const topic = topicNodes.querySelector(`[data-section="${section.title}"]`);
+          if (!topic) continue;
+          const topicPoint = pointOf(topic);
+          makePath(titlePoint, topicPoint, true);
+          for (const id of section.slideIds) {
+            const card = slideCards.querySelector(`[data-slide="${id}"]`);
+            if (card) makePath(topicPoint, pointOf(card), false);
+          }
+        }
+        connectors.append(...paths);
+      }
+
+      function reportPlaybackFailure(video, slide, error) {
+        if (activeVideo !== video || error.name === "AbortError") return;
+        if (error.name === "NotAllowedError") {
+          setNotice("The browser blocked playback. Click the selected slide again to retry.");
+          return;
+        }
+
+        const mediaError = video.error;
+        const reasons = {
+          1: "playback was interrupted",
+          2: "the video file could not be fetched",
+          3: "the video file could not be decoded",
+          4: "the video format is not supported"
+        };
+        const reason = mediaError
+          ? (reasons[mediaError.code] || "the video could not be played")
+          : `${error.name || "Playback error"}${error.message ? `: ${error.message}` : ""}`;
+        const fileHint = mediaError && (mediaError.code === 2 || mediaError.code === 4)
+          ? ` Check that solar-energy-assets/slide-${String(slide.id).padStart(2, "0")}.mp4 is deployed beside index.html.`
+          : "";
+        setNotice(`Slide ${slide.id} animation unavailable: ${reason}.${fileHint}`);
+      }
+
+      function updateControls() {
+        const index = slides.findIndex((slide) => slide.id === activeSlideId);
+        if (index < 0) {
+          status.textContent = "Overview · 11 slides";
+          previousButton.disabled = true;
+          nextButton.disabled = false;
+          nextButton.textContent = "Start →";
+          return;
+        }
+        const slide = slides[index];
+        status.textContent = `${String(index + 1).padStart(2, "0")} / 11 · ${slide.section}`;
+        previousButton.disabled = false;
+        nextButton.disabled = index === slides.length - 1;
+        nextButton.textContent = index === slides.length - 1 ? "End" : "Next →";
+      }
+
+      function pauseActiveVideo() {
+        if (!activeVideo) return;
+        activeVideo.pause();
+        activeVideo.controls = false;
+        const card = activeVideo.closest(".slide-card");
+        card.classList.remove("is-selected");
+        card.setAttribute("aria-pressed", "false");
+        activeVideo = null;
+      }
+
+      function revealMap() {
+        if (intro.hidden || intro.classList.contains("is-leaving")) return;
+        intro.classList.add("is-leaving");
+        controls.hidden = false;
+        stage.classList.remove("is-intro");
+        overviewButton.focus({ preventScroll: true });
+        intro.setAttribute("aria-hidden", "true");
+        introVideo.pause();
+        cameraFocus = { type: "overview" };
+        applyCamera(cameraFocus);
+        window.setTimeout(() => { intro.hidden = true; }, 800);
+      }
+
+      function zoomToOverview() {
+        clearNotice();
+        pauseActiveVideo();
+        activeSlideId = null;
+        cameraFocus = { type: "overview" };
+        applyCamera(cameraFocus);
+        updateControls();
+      }
+
+      function zoomToSection(section) {
+        clearNotice();
+        pauseActiveVideo();
+        activeSlideId = null;
+        cameraFocus = { type: "section", title: section.title };
+        applyCamera(cameraFocus);
+        status.textContent = `${section.title} · ${section.slideIds.length} ${section.slideIds.length === 1 ? "slide" : "slides"}`;
+        previousButton.disabled = true;
+        nextButton.disabled = false;
+        nextButton.textContent = "Open →";
+      }
+
+      function openSlide(id) {
+        clearNotice();
+        const slide = slides.find((item) => item.id === id);
+        const card = slideCards.querySelector(`[data-slide="${id}"]`);
+        if (!slide || !card) return;
+        if (activeSlideId === id && activeVideo) {
+          const currentVideo = activeVideo;
+          if (currentVideo.paused) {
+            currentVideo.play().catch((error) => reportPlaybackFailure(currentVideo, slide, error));
+          } else {
+            currentVideo.pause();
+          }
+          return;
+        }
+
+        pauseActiveVideo();
+        activeSlideId = id;
+        cameraFocus = { type: "slide", id };
+        applyCamera(cameraFocus);
+        updateControls();
+
+        const video = card.querySelector("video");
+        video.muted = true;
+        video.controls = false;
+        card.classList.add("is-selected");
+        card.setAttribute("aria-pressed", "true");
+        activeVideo = video;
+        if (!video.dataset.errorHandler) {
+          video.addEventListener("error", () => {
+            if (activeVideo !== video || !video.error) return;
+            reportPlaybackFailure(video, slide, { name: "MediaError" });
+          });
+          video.addEventListener("playing", () => {
+            if (activeVideo === video) clearNotice();
+          });
+          video.dataset.errorHandler = "true";
+        }
+        if (!video.src) {
+          video.src = `${assetRoot}slide-${String(id).padStart(2, "0")}.mp4`;
+          video.load();
+        }
+        video.play().catch((error) => reportPlaybackFailure(video, slide, error));
+      }
+
+      function moveNext() {
+        if (cameraFocus.type === "section") {
+          const section = sections.find((item) => item.title === cameraFocus.title);
+          if (section) openSlide(section.slideIds[0]);
+          return;
+        }
+        const index = slides.findIndex((slide) => slide.id === activeSlideId);
+        if (index < 0) openSlide(slides[0].id);
+        else if (index < slides.length - 1) openSlide(slides[index + 1].id);
+      }
+
+      function movePrevious() {
+        const index = slides.findIndex((slide) => slide.id === activeSlideId);
+        if (index <= 0) zoomToOverview();
+        else openSlide(slides[index - 1].id);
+      }
+
+      slideCards.addEventListener("click", (event) => {
+        const card = event.target.closest("[data-slide]");
+        if (!card) return;
+        openSlide(Number(card.dataset.slide));
+      });
+
+      slideCards.addEventListener("keydown", (event) => {
+        if (event.target.matches(".slide-card") && (event.key === "Enter" || event.key === " ")) {
+          event.preventDefault();
+          openSlide(Number(event.target.dataset.slide));
+        }
+      });
+
+      topicNodes.addEventListener("click", (event) => {
+        const button = event.target.closest("[data-section]");
+        if (!button) return;
+        const section = sections.find((item) => item.title === button.dataset.section);
+        if (section) zoomToSection(section);
+      });
+
+      previousButton.addEventListener("click", movePrevious);
+      nextButton.addEventListener("click", moveNext);
+      overviewButton.addEventListener("click", zoomToOverview);
+      introSkip.addEventListener("click", revealMap);
+
+      introPlay.addEventListener("click", () => {
+        introVideo.play().then(() => {
+          introPlay.hidden = true;
+          introPrompt.textContent = "Opening video · the presentation map will appear when it ends";
+        }).catch(() => {
+          introPrompt.textContent = "The opening video could not start. Skip the intro to continue.";
+        });
+      });
+
+      introVideo.addEventListener("ended", revealMap);
+      introVideo.addEventListener("error", () => {
+        introPrompt.textContent = "The opening video could not be loaded. Skip the intro to continue.";
+        introPlay.hidden = true;
+      });
+      introVideo.play().catch(() => {
+        introPrompt.textContent = "Press Play to start the opening video, or skip to the map.";
+        introPlay.hidden = false;
+      });
+
+      fullscreenButton.addEventListener("click", () => {
+        if (!document.fullscreenElement) {
+          stage.requestFullscreen().catch(() => setNotice("Fullscreen could not be opened in this browser."));
+        } else {
+          document.exitFullscreen().catch(() => setNotice("Fullscreen could not be closed in this browser."));
+        }
+      });
+
+      document.addEventListener("fullscreenchange", () => {
+        fullscreenButton.textContent = document.fullscreenElement ? "Exit fullscreen" : "Fullscreen";
+        window.requestAnimationFrame(() => applyCamera(cameraFocus));
+      });
+
+      window.addEventListener("resize", () => applyCamera(cameraFocus));
+
+      document.addEventListener("keydown", (event) => {
+        if (event.altKey || event.ctrlKey || event.metaKey) return;
+        if (event.target instanceof Element && event.target.closest("video, input, textarea, select")) return;
+        if (event.key === "Escape" || event.key === "Home") {
+          if (!intro.hidden) revealMap();
+          else zoomToOverview();
+          return;
+        }
+        if (event.key === "ArrowRight" || event.key === "PageDown") {
+          event.preventDefault();
+          moveNext();
+        } else if (event.key === "ArrowLeft" || event.key === "PageUp") {
+          event.preventDefault();
+          movePrevious();
+        }
+      });
+
+      if (reduceMotion.matches) {
+        world.style.transitionDuration = "1ms";
+      }
+      reduceMotion.addEventListener?.("change", (event) => {
+        world.style.transitionDuration = event.matches ? "1ms" : "";
+      });
+
+      refreshConnectors();
+      applyCamera({ type: "overview" });
+      updateControls();
+    })();
+  </script>
+</body>
+</html>
