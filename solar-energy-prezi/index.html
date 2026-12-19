@@ -37,15 +37,15 @@
       position: absolute;
       inset: 0;
       overflow: hidden;
-      background: #263d43 url("solar-energy-assets/map-background.jpg") center / cover no-repeat;
+      background: #263d43;
     }
 
     .world {
       position: absolute;
       top: 0;
       left: 0;
-      width: 2560px;
-      height: 1920px;
+      width: 100%;
+      height: 100%;
       overflow: hidden;
       transform-origin: 0 0;
       transition: transform var(--camera-duration) cubic-bezier(.2, .75, .2, 1);
@@ -115,15 +115,15 @@
       z-index: 2;
       left: 1280px;
       top: 907px;
-      min-width: 460px;
-      padding: 18px 34px;
+      max-width: calc(100% - 24px);
+      padding: clamp(10px, 1.1vw, 18px) clamp(18px, 2.1vw, 34px);
       transform: translate(-50%, -50%) scale(var(--layout-scale, 1));
       border: 2px solid rgba(255, 255, 255, .86);
       border-radius: 999px;
       background: rgba(249, 246, 224, .94);
       box-shadow: 0 8px 26px rgba(0,0,0,.24);
       color: #18313a;
-      font-size: 32px;
+      font-size: clamp(20px, 1.8vw, 34px);
       font-weight: 750;
       letter-spacing: .015em;
       text-align: center;
@@ -133,8 +133,8 @@
     .topic {
       position: absolute;
       z-index: 3;
-      min-height: 54px;
-      padding: 13px 22px;
+      min-height: clamp(34px, 2.8vw, 54px);
+      padding: clamp(6px, .75vw, 13px) clamp(10px, 1.35vw, 22px);
       transform: translate(-50%, -50%) scale(var(--layout-scale, 1));
       border: 1px solid rgba(255,255,255,.72);
       border-radius: 999px;
@@ -142,7 +142,7 @@
       box-shadow: 0 5px 16px rgba(0,0,0,.2);
       color: #fff;
       cursor: pointer;
-      font-size: 22px;
+      font-size: clamp(12px, 1.15vw, 22px);
       font-weight: 650;
       line-height: 1.15;
       text-align: center;
@@ -489,8 +489,7 @@
         if (!bounds.width || !bounds.height) return;
 
         if (focus.type === "overview") {
-          const scale = Math.min(bounds.width / 2560, bounds.height / 1920);
-          world.style.transform = cameraTransform(1280, 960, scale);
+          world.style.transform = cameraTransform(bounds.width / 2, bounds.height / 2, 1);
           return;
         }
 
@@ -576,6 +575,35 @@
           }
         }
         connectors.append(...paths);
+      }
+
+      function applyResponsiveLayout() {
+        const bounds = stage.getBoundingClientRect();
+        if (!bounds.width || !bounds.height) return;
+        const scaleX = bounds.width / 2560;
+        const scaleY = bounds.height / 1920;
+        const cardScale = Math.min(scaleX, scaleY * 1.14);
+        world.style.width = `${bounds.width}px`;
+        world.style.height = `${bounds.height}px`;
+        connectors.setAttribute("viewBox", `0 0 ${bounds.width} ${bounds.height}`);
+
+        for (const slide of slides) {
+          const position = fixedLayout.slides[slide.id];
+          const card = slideCards.querySelector(`[data-slide="${slide.id}"]`);
+          card.style.left = `${position.left * scaleX}px`;
+          card.style.top = `${position.top * scaleY}px`;
+          card.style.width = `${Math.min(420, position.width * cardScale)}px`;
+        }
+        for (const section of sections) {
+          const position = fixedLayout.topics[section.title];
+          const topic = topicNodes.querySelector(`[data-section="${section.title}"]`);
+          topic.style.left = `${position.left * scaleX}px`;
+          topic.style.top = `${position.top * scaleY}px`;
+        }
+        mapTitle.style.left = `${fixedLayout.title.left * scaleX}px`;
+        mapTitle.style.top = `${fixedLayout.title.top * scaleY}px`;
+        refreshConnectors();
+        applyCamera(cameraFocus);
       }
 
       function reportPlaybackFailure(video, slide, error) {
@@ -776,10 +804,11 @@
 
       document.addEventListener("fullscreenchange", () => {
         fullscreenButton.textContent = document.fullscreenElement ? "Exit fullscreen" : "Fullscreen";
-        window.requestAnimationFrame(() => applyCamera(cameraFocus));
+        window.requestAnimationFrame(applyResponsiveLayout);
       });
 
-      window.addEventListener("resize", () => applyCamera(cameraFocus));
+      window.addEventListener("resize", applyResponsiveLayout);
+      new ResizeObserver(applyResponsiveLayout).observe(stage);
 
       document.addEventListener("keydown", (event) => {
         if (event.altKey || event.ctrlKey || event.metaKey) return;
@@ -805,8 +834,7 @@
         world.style.transitionDuration = event.matches ? "1ms" : "";
       });
 
-      refreshConnectors();
-      applyCamera({ type: "overview" });
+      applyResponsiveLayout();
       updateControls();
     })();
   </script>
