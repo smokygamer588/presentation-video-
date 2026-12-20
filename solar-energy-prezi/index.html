@@ -376,7 +376,7 @@
       </video>
       <div class="intro-shade">
         <div class="intro-actions">
-          <span class="intro-prompt" id="intro-prompt">Opening video · the presentation map will appear when it ends</span>
+          <span class="intro-prompt" id="intro-prompt">Opening video · click anywhere for fullscreen; map opens when it ends</span>
           <button class="intro-button" id="intro-play" type="button" hidden>Play opening video</button>
           <button class="intro-button" id="intro-skip" type="button">Skip intro</button>
         </div>
@@ -459,6 +459,7 @@
       let activeSlideId = null;
       let cameraFocus = { type: "overview" };
       let activeVideo = null;
+      let fullscreenRequestPending = false;
       topicNodes.innerHTML = sections.map((section) => {
         const position = fixedLayout.topics[section.title];
         return `<button class="topic" type="button" data-section="${section.title}" style="left:${position.left}px;top:${position.top}px;--layout-scale:${position.scale}" aria-label="Zoom to ${section.title} section">${section.title}</button>`;
@@ -528,6 +529,21 @@
       function clearNotice() {
         notice.textContent = "";
         notice.classList.remove("is-visible");
+      }
+
+      function enterFullscreen() {
+        if (document.fullscreenElement || fullscreenRequestPending) return;
+        if (typeof stage.requestFullscreen !== "function") {
+          setNotice("Fullscreen is not supported in this browser.");
+          return;
+        }
+
+        fullscreenRequestPending = true;
+        stage.requestFullscreen()
+          .catch(() => setNotice("The browser blocked fullscreen. Use the Fullscreen button to try again."))
+          .finally(() => {
+            fullscreenRequestPending = false;
+          });
       }
 
       function getWorldRect(element) {
@@ -776,31 +792,34 @@
       introSkip.addEventListener("click", revealMap);
 
       introPlay.addEventListener("click", () => {
+        enterFullscreen();
         introVideo.play().then(() => {
           introPlay.hidden = true;
           introPrompt.textContent = "Opening video · the presentation map will appear when it ends";
         }).catch(() => {
-          introPrompt.textContent = "The opening video could not start. Skip the intro to continue.";
+          introPrompt.textContent = "The opening video could not start. Click Skip to enter fullscreen and continue.";
         });
       });
 
       introVideo.addEventListener("ended", revealMap);
       introVideo.addEventListener("error", () => {
-        introPrompt.textContent = "The opening video could not be loaded. Skip the intro to continue.";
+        introPrompt.textContent = "The opening video could not be loaded. Click Skip to enter fullscreen and continue.";
         introPlay.hidden = true;
       });
       introVideo.play().catch(() => {
-        introPrompt.textContent = "Press Play to start the opening video, or skip to the map.";
+        introPrompt.textContent = "Press Play or Skip to enter fullscreen.";
         introPlay.hidden = false;
       });
 
       fullscreenButton.addEventListener("click", () => {
         if (!document.fullscreenElement) {
-          stage.requestFullscreen().catch(() => setNotice("Fullscreen could not be opened in this browser."));
+          enterFullscreen();
         } else {
           document.exitFullscreen().catch(() => setNotice("Fullscreen could not be closed in this browser."));
         }
       });
+
+      stage.addEventListener("click", enterFullscreen, { capture: true, once: true });
 
       document.addEventListener("fullscreenchange", () => {
         fullscreenButton.textContent = document.fullscreenElement ? "Exit fullscreen" : "Fullscreen";
