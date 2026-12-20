@@ -336,9 +336,9 @@
     }
 
     @media (max-width: 600px) {
-      .stage-controls { gap: 6px; padding-right: 8px; padding-left: 8px; }
-      .control-button { min-height: 40px; padding: 8px 11px; font-size: 12px; }
-      .slide-status { min-width: 104px; font-size: 11px; }
+      .stage-controls { min-height: 104px; flex-wrap: wrap; gap: 4px; padding: 8px 6px; }
+      .control-button { min-height: 40px; padding: 7px 8px; font-size: 12px; }
+      .slide-status { min-width: 0; flex: 0 0 100%; order: -1; font-size: 11px; }
       #fullscreen-button { display: none; }
     }
 
@@ -365,19 +365,20 @@
       <button class="control-button" id="previous-button" type="button" aria-label="Move to previous presentation point">← Previous</button>
       <span class="slide-status" id="slide-status" aria-live="polite">Overview · 11 slides</span>
       <button class="control-button" id="next-button" type="button" aria-label="Move to next presentation point">Start →</button>
+      <button class="control-button" id="replay-button" type="button" aria-label="Replay opening animation">Replay</button>
       <button class="control-button" id="overview-button" type="button" aria-label="Zoom out to the full map">Overview</button>
       <button class="control-button" id="fullscreen-button" type="button" aria-label="Enter fullscreen">Fullscreen</button>
     </div>
     <p class="stage-notice" id="stage-notice" role="status" aria-live="polite"></p>
 
     <section class="intro" id="intro" aria-label="10-second opening video">
-      <video class="intro-video" id="intro-video" autoplay muted playsinline preload="auto">
+      <video class="intro-video" id="intro-video" muted playsinline preload="auto">
         <source src="solar-energy-assets/intro.mp4" type="video/mp4">
       </video>
       <div class="intro-shade">
         <div class="intro-actions">
-          <span class="intro-prompt" id="intro-prompt">Opening video · click anywhere for fullscreen; map opens when it ends</span>
-          <button class="intro-button" id="intro-play" type="button" hidden>Play opening video</button>
+          <span class="intro-prompt" id="intro-prompt">Click once to enter fullscreen, then click Start to play the intro</span>
+          <button class="intro-button" id="intro-play" type="button">Enter fullscreen</button>
           <button class="intro-button" id="intro-skip" type="button">Skip intro</button>
         </div>
       </div>
@@ -446,6 +447,7 @@
       const notice = document.getElementById("stage-notice");
       const previousButton = document.getElementById("previous-button");
       const nextButton = document.getElementById("next-button");
+      const replayButton = document.getElementById("replay-button");
       const overviewButton = document.getElementById("overview-button");
       const fullscreenButton = document.getElementById("fullscreen-button");
       const intro = document.getElementById("intro");
@@ -532,18 +534,98 @@
       }
 
       function enterFullscreen() {
-        if (document.fullscreenElement || fullscreenRequestPending) return;
+        if (document.fullscreenElement) return Promise.resolve(true);
+        if (fullscreenRequestPending) return Promise.resolve(false);
         if (typeof stage.requestFullscreen !== "function") {
           setNotice("Fullscreen is not supported in this browser.");
-          return;
+          return Promise.resolve(false);
         }
 
         fullscreenRequestPending = true;
-        stage.requestFullscreen()
-          .catch(() => setNotice("The browser blocked fullscreen. Use the Fullscreen button to try again."))
+        return stage.requestFullscreen()
+          .then(() => true)
+          .catch(() => {
+            setNotice("The browser blocked fullscreen. Use the Fullscreen button to try again.");
+            return false;
+          })
           .finally(() => {
             fullscreenRequestPending = false;
           });
+      }
+
+      function showIntroReady() {
+        introPlay.hidden = false;
+        introPlay.textContent = "Start presentation";
+        introPrompt.textContent = "Fullscreen ready. Click Start presentation to play the intro.";
+      }
+
+      function requireFullscreenForIntro() {
+        introPlay.hidden = false;
+        introPlay.textContent = "Enter fullscreen";
+        introPrompt.textContent = "Click once to enter fullscreen, then click Start presentation.";
+        stage.addEventListener("click", prepareFullscreen, { capture: true });
+      }
+
+      function prepareFullscreen(event) {
+        if (document.fullscreenElement) {
+          stage.removeEventListener("click", prepareFullscreen, true);
+          return;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+        enterFullscreen().then((entered) => {
+          if (entered) {
+            stage.removeEventListener("click", prepareFullscreen, true);
+            showIntroReady();
+          }
+        });
+      }
+
+      function startIntroVideo() {
+        introVideo.currentTime = 0;
+        introPlay.hidden = true;
+        introPrompt.textContent = "Opening video · the presentation map will appear when it ends";
+        introVideo.play().catch(() => {
+          introPlay.hidden = false;
+          introPlay.textContent = "Start presentation";
+          introPrompt.textContent = "The opening video could not start. Click Start to retry or Skip to continue.";
+        });
+      }
+
+      function replayIntro() {
+        clearNotice();
+        pauseActiveVideo();
+        activeSlideId = null;
+        cameraFocus = { type: "overview" };
+        applyCamera(cameraFocus);
+        updateControls();
+        controls.hidden = true;
+        stage.classList.add("is-intro");
+        intro.hidden = false;
+        intro.classList.remove("is-leaving");
+        intro.removeAttribute("aria-hidden");
+        introVideo.pause();
+        introVideo.currentTime = 0;
+        introSkip.hidden = false;
+
+        if (document.fullscreenElement) {
+          showIntroReady();
+          startIntroVideo();
+        } else {
+          requireFullscreenForIntro();
+        }
+      }
+
+      function replayAnimation() {
+        if (activeVideo && activeSlideId !== null) {
+          const video = activeVideo;
+          const slide = slides.find((item) => item.id === activeSlideId);
+          if (!slide) return;
+          video.currentTime = 0;
+          video.play().catch((error) => reportPlaybackFailure(video, slide, error));
+          return;
+        }
+        replayIntro();
       }
 
       function getWorldRect(element) {
@@ -647,6 +729,10 @@
 
       function updateControls() {
         const index = slides.findIndex((slide) => slide.id === activeSlideId);
+        replayButton.setAttribute(
+          "aria-label",
+          activeSlideId === null ? "Replay opening animation" : `Replay slide ${activeSlideId} animation`
+        );
         if (index < 0) {
           status.textContent = "Overview · 11 slides";
           previousButton.disabled = true;
@@ -713,6 +799,7 @@
         if (activeSlideId === id && activeVideo) {
           const currentVideo = activeVideo;
           if (currentVideo.paused) {
+            if (currentVideo.ended) currentVideo.currentTime = 0;
             currentVideo.play().catch((error) => reportPlaybackFailure(currentVideo, slide, error));
           } else {
             currentVideo.pause();
@@ -788,27 +875,25 @@
 
       previousButton.addEventListener("click", movePrevious);
       nextButton.addEventListener("click", moveNext);
+      replayButton.addEventListener("click", replayAnimation);
       overviewButton.addEventListener("click", zoomToOverview);
       introSkip.addEventListener("click", revealMap);
 
       introPlay.addEventListener("click", () => {
-        enterFullscreen();
-        introVideo.play().then(() => {
-          introPlay.hidden = true;
-          introPrompt.textContent = "Opening video · the presentation map will appear when it ends";
-        }).catch(() => {
-          introPrompt.textContent = "The opening video could not start. Click Skip to enter fullscreen and continue.";
-        });
+        if (!document.fullscreenElement) {
+          requireFullscreenForIntro();
+          return;
+        }
+        startIntroVideo();
       });
 
       introVideo.addEventListener("ended", revealMap);
       introVideo.addEventListener("error", () => {
-        introPrompt.textContent = "The opening video could not be loaded. Click Skip to enter fullscreen and continue.";
-        introPlay.hidden = true;
-      });
-      introVideo.play().catch(() => {
-        introPrompt.textContent = "Press Play or Skip to enter fullscreen.";
         introPlay.hidden = false;
+        introPlay.textContent = document.fullscreenElement ? "Start presentation" : "Enter fullscreen";
+        introPrompt.textContent = document.fullscreenElement
+          ? "The opening video could not be loaded. Click Start to retry or Skip to continue."
+          : "The opening video could not be loaded. Click once to enter fullscreen, then Skip to continue.";
       });
 
       fullscreenButton.addEventListener("click", () => {
@@ -819,10 +904,19 @@
         }
       });
 
-      stage.addEventListener("click", enterFullscreen, { capture: true, once: true });
+      if (document.fullscreenElement) showIntroReady();
+      else stage.addEventListener("click", prepareFullscreen, { capture: true });
 
       document.addEventListener("fullscreenchange", () => {
         fullscreenButton.textContent = document.fullscreenElement ? "Exit fullscreen" : "Fullscreen";
+        if (!intro.hidden && !intro.classList.contains("is-leaving") && introVideo.paused) {
+          if (document.fullscreenElement) {
+            stage.removeEventListener("click", prepareFullscreen, true);
+            showIntroReady();
+          } else {
+            requireFullscreenForIntro();
+          }
+        }
         window.requestAnimationFrame(applyResponsiveLayout);
       });
 
